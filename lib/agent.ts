@@ -86,6 +86,7 @@ export async function runChatTurn(opts: {
   ];
 
   const retrieved: RetrievedChunk[] = [];
+  const toolFacts: string[] = []; // account/tool outputs the verifier may treat as trusted
   let usedPolicySearch = false;
   let escalated = false;
 
@@ -156,6 +157,7 @@ export async function runChatTurn(opts: {
           detail: JSON.stringify(out.output).slice(0, 600) + (out.attempts > 1 ? ` (attempts: ${out.attempts})` : ""),
         });
         messages.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify(out.output) });
+        if (call.name !== "search_policies" && out.ok) toolFacts.push(`${call.name}: ${JSON.stringify(out.output)}`);
       }
       await saveState(sessionId, state).catch(() => {});
     }
@@ -183,8 +185,8 @@ export async function runChatTurn(opts: {
       const sources = retrieved.map((c) => `[${c.section}]\n${c.content}`).join("\n\n---\n\n");
       const { data, trace: vt } = await jsonCall<{ grounded: boolean; unsupported_claims?: string[] }>(
         config.verifierModel,
-        'You check a support answer against source excerpts. Statements about the customer\'s own account data (from tools) are fine. Return JSON {"grounded": boolean, "unsupported_claims": string[]}. grounded=false only if the answer states a policy, price, timeline or rule NOT supported by the sources.',
-        `SOURCES:\n${sources}\n\nANSWER:\n${finalText}`,
+        `You check a support answer against POLICY SOURCES and ACCOUNT DATA. Today is ${new Date().toISOString().slice(0, 10)}. ACCOUNT DATA comes from trusted internal systems: dates, amounts, tiers, statuses and confirmation numbers in it are facts, and simple arithmetic on them (e.g. days since a charge) is fine. Return JSON {"grounded": boolean, "unsupported_claims": string[]}. grounded=false ONLY if the answer states a policy rule, price, timeline or eligibility condition that is contradicted by or absent from the POLICY SOURCES.`,
+        `POLICY SOURCES:\n${sources}\n\nACCOUNT DATA:\n${toolFacts.join("\n") || "(none)"}\n\nANSWER:\n${finalText}`,
       );
       emit({ type: "llm", call: vt });
       if (data.grounded === false) {
