@@ -44,6 +44,13 @@ const DEMO_ACCOUNTS = [
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 
+/** Minimal, safe inline markdown: **bold** only (rendered as React nodes, no HTML injection). */
+function renderInline(text: string) {
+  return text.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
+    part.startsWith("**") && part.endsWith("**") && part.length > 4 ? <strong key={i}>{part.slice(2, -2)}</strong> : part,
+  );
+}
+
 function newTrace(turnId: string, channel: Channel, userText: string): TurnTrace {
   return {
     turnId,
@@ -454,7 +461,7 @@ export default function Home() {
                 {(m.text || m.status === "streaming") && (
                   <div className="bubble">
                     {m.channel === "voice" && <span className="via">🎙</span>}
-                    {m.text || <span className="typing"><i /><i /><i /></span>}
+                    {m.text ? renderInline(m.text) : <span className="typing"><i /><i /><i /></span>}
                     {m.status === "streaming" && m.text && <span className="caret" />}
                   </div>
                 )}
