@@ -2,7 +2,7 @@
 
 A full-stack support agent for a fictional SaaS product ("Nimbus"). It handles **streaming chat** and **live voice** in one shared session. Answers are **grounded in a pgvector policy index**, account actions go through a **multi-step tool loop** with server-side guardrails, and an **observability drawer** shows every step, token, latency and cent.
 
-**Live demo:** `<your-vercel-url>` · **Walkthrough:** `<your-loom-url>`
+**Live demo:** https://support-agent-sooty-one.vercel.app · **Walkthrough:** `<your-loom-url>`
 
 ---
 
