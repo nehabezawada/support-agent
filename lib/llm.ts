@@ -25,9 +25,15 @@ export class LlmError extends Error {
 
 function classify(err: unknown): LlmError {
   if (err instanceof LlmError) return err;
-  const e = err as { status?: number; name?: string; message?: string };
+  const e = err as { status?: number; name?: string; message?: string; code?: string; error?: { code?: string } };
+  console.error("[llm] upstream error", e?.status, e?.code ?? e?.error?.code, e?.message);
   if (e?.name === "AbortError" || /abort|timed? ?out/i.test(e?.message ?? ""))
     return new LlmError("timeout", "LLM request timed out");
+  // 429 + insufficient_quota is a billing problem, not a transient rate limit — don't retry.
+  if (e?.status === 429 && /insufficient_quota|quota/i.test(`${e?.code} ${e?.error?.code} ${e?.message}`))
+    return new LlmError("fatal", "OpenAI account has no remaining credit (insufficient_quota)");
+  if (e?.status === 404 || /model.*(not exist|not found|does not have access)/i.test(e?.message ?? ""))
+    return new LlmError("server", `Model unavailable: ${e?.message}`); // retryable → falls back to other model
   if (e?.status === 429) return new LlmError("rate_limit", "Rate limited by upstream LLM");
   if (e?.status && e.status >= 500) return new LlmError("server", `Upstream error ${e.status}`);
   if (e?.status === 401) return new LlmError("fatal", "Invalid OpenAI API key");
