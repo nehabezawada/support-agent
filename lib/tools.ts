@@ -187,12 +187,16 @@ async function impl(name: string, args: Record<string, unknown>, ctx: ToolContex
       return {
         __retrieval: res,
         confident: res.confident,
+        confidence: res.level,
         top_score: Number(res.topScore.toFixed(3)),
         filtered_to_tier: ctx.state.account?.tier ?? "none (tier unknown)",
         results: res.chunks.map((c) => ({ id: c.id, section: c.section, score: Number(c.score.toFixed(3)), text: c.content })),
-        instruction: res.confident
-          ? "Answer ONLY from these results and cite section names. If they do not actually answer the question, escalate."
-          : "LOW CONFIDENCE: no policy matches well. Do NOT answer from general knowledge. Tell the customer you'll connect them with a human and call escalate_to_human.",
+        instruction:
+          res.level === "high"
+            ? "Answer ONLY from these results and cite section names. If they do not actually answer the question, escalate."
+            : res.level === "medium"
+              ? "MEDIUM CONFIDENCE: check whether these results DIRECTLY answer the question. If yes, answer strictly from them and cite the section. If they don't (e.g. the topic simply isn't mentioned), do NOT guess — call escalate_to_human."
+              : "LOW CONFIDENCE: no policy matches. Do NOT answer from general knowledge. Tell the customer you'll connect them with a human and call escalate_to_human.",
       };
     }
     case "execute_action": {

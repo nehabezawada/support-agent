@@ -8,7 +8,8 @@ export const config = {
   realtimeModel: process.env.OPENAI_REALTIME_MODEL || "gpt-realtime",
   realtimeVoice: process.env.OPENAI_REALTIME_VOICE || "marin",
   transcribeModel: process.env.OPENAI_TRANSCRIBE_MODEL || "gpt-4o-mini-transcribe",
-  ragMinScore: num(process.env.RAG_MIN_SCORE, 0.4),
+  ragMinScore: num(process.env.RAG_MIN_SCORE, 0.3), // below: always escalate
+  ragHighScore: num(process.env.RAG_HIGH_SCORE, 0.4), // at/above: high confidence
   ragTopK: 4,
   verifyGrounding: (process.env.VERIFY_GROUNDING ?? "true") !== "false",
   llmTimeoutMs: num(process.env.LLM_TIMEOUT_MS, 20000),

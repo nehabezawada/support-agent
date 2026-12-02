@@ -78,6 +78,7 @@ function ensureSeeded() {
 export interface SearchResult {
   chunks: RetrievedChunk[];
   confident: boolean;
+  level: "high" | "medium" | "low";
   topScore: number;
   embedTokens: number;
   embedCostUsd: number;
@@ -87,8 +88,10 @@ export interface SearchResult {
 /**
  * Retrieves policy chunks. If the caller's tier is known, results are limited
  * to tier-agnostic docs + that tier's guide (so a Free user never gets
- * Enterprise-only instructions). `confident` is false when the best match is
- * below RAG_MIN_SCORE — the agent must then escalate instead of answering.
+ * Enterprise-only instructions). Three confidence bands on the top score:
+ *  high (>= RAG_HIGH_SCORE): answer from results
+ *  medium (grey zone): answer only if the results literally answer the question
+ *  low (< RAG_MIN_SCORE): never answer — escalate
  */
 export async function searchPolicies(query: string, tier?: string | null): Promise<SearchResult> {
   const { vectors, tokens } = await embed([query]);
@@ -125,10 +128,12 @@ export async function searchPolicies(query: string, tier?: string | null): Promi
   }
 
   const topScore = chunks[0]?.score ?? 0;
+  const level = topScore >= config.ragHighScore ? "high" : topScore >= config.ragMinScore ? "medium" : "low";
   return {
     chunks,
     topScore,
-    confident: topScore >= config.ragMinScore,
+    level,
+    confident: level !== "low",
     embedTokens: tokens,
     embedCostUsd: estimateCost(config.embedModel, tokens, 0),
     backend,

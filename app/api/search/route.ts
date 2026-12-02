@@ -12,8 +12,8 @@ export async function GET(req: Request) {
   const r = await searchPolicies(q, u.searchParams.get("tier"));
   return Response.json({
     query: q,
-    threshold: config.ragMinScore,
-    confident: r.confident,
+    thresholds: { low: config.ragMinScore, high: config.ragHighScore },
+    confidence: r.level,
     backend: r.backend,
     results: r.chunks.map((c) => ({ section: c.section, tier: c.tier, score: Number(c.score.toFixed(3)) })),
   });

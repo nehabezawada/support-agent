@@ -45,7 +45,7 @@ Supabase Postgres: documents(vector 1536, HNSW) · sessions(state jsonb) · mess
 **Tier-aware retrieval.** Once `get_account_status` knows the customer's tier, `match_documents` filters to `tier IN ('all', <tier>)`. A Free user can never be shown Enterprise-only instructions such as SSO setup.
 
 **Three layers of guardrails:**
-1. **Confidence threshold.** If the top cosine similarity is below `RAG_MIN_SCORE` (0.40), the tool tells the model it is *low confidence* and must escalate rather than answer from general knowledge. The score appears in the trace.
+1. **Confidence bands, not a single cutoff.** With `text-embedding-3-small` on this corpus, a correct match ("what plans do you have?" → *Plans and pricing*, 0.37) and a non-answer ("student discounts?" → nearest chunk 0.31) sit only ~0.05 apart, so no single threshold separates them reliably. I use three bands on the top score: **≥ 0.40** answer from the docs; **0.30–0.40** grey zone, where the model may answer only if the chunks literally answer the question, else it must escalate; **< 0.30** always escalate. In chat, the grey zone is backstopped by the verifier below. Scores show in the trace drawer, and `GET /api/search?q=…&tier=…` exposes them for tuning.
 2. **Secondary verification.** After any answer that used policies, a cheap JSON-mode verifier checks every policy, price and timeline claim against the retrieved chunks. If the answer is ungrounded, it's flagged in the UI and a human ticket is opened automatically.
 3. **Deterministic business rules.** `execute_action` re-checks eligibility in code: refund windows, contract status, Enterprise MSA, pause limits. Even a jailbroken or confused model can't issue an ineligible refund. Actions also refuse to run until `verify_identity`, `get_account_status` and a tier-filtered `search_policies` have succeeded in this session, so every action is grounded in the policy for that customer's tier.
 
@@ -116,7 +116,7 @@ Without Supabase, the app embeds the corpus in memory on first use and keeps ses
 | dana@acme.com | 4321 | Enterprise → actions routed to account manager |
 
 ## Trade-offs & what I'd do next
-- **Evaluation.** Add a small golden set (question → expected sections / expected escalation) and run it in CI to tune `RAG_MIN_SCORE` against real data, instead of picking it by inspection.
+- **Evaluation.** Add a small golden set (question → expected sections / expected escalation) and run it in CI to tune the confidence bands against data instead of by inspection. Hybrid retrieval (below) would also widen the gap between real matches and non-answers.
 - **Hybrid retrieval.** Add BM25 alongside the vectors, plus a reranker for exact-term queries (plan names, error codes).
 - **Voice grounding.** The verifier runs on chat answers only. Voice relies on the tool-level confidence gate and rules, because a post-hoc check can't un-say audio. Next step: verify transcripts asynchronously and correct in a follow-up turn.
 - **Auth & rate limiting.** Demo sessions are anonymous. In production: real auth, per-user rate limits on `/api/*`, and Supabase RLS.

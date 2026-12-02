@@ -125,7 +125,7 @@ function TraceCard({ t }: { t: TurnTrace }) {
               <ul className="chunks">
                 {t.retrieval.map((c, i) => (
                   <li key={`${c.id}-${i}`}>
-                    <span className="score" data-low={c.score < 0.4}>{c.score.toFixed(3)}</span>
+                    <span className="score" data-low={c.score < 0.3}>{c.score.toFixed(3)}</span>
                     <span className="chunk-sec">{c.section}</span>
                     <span className="chip">{c.tier}</span>
                   </li>
