@@ -84,6 +84,9 @@ export interface SessionState {
     billingCycle: string | null;
   };
   ticketIds?: string[];
+  failedVerifications?: number;
+  /** Completed actions with confirmation ids, so later turns never have to recall/invent them. */
+  actionLog?: { action: string; confirmation: string; at: string; detail?: string }[];
   policyCheckedForTier?: string; // tier the policy docs were last pulled for
   /** Per-session changes made by execute_action (the mock CRM itself is never mutated). */
   accountOverrides?: {

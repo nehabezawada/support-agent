@@ -173,8 +173,15 @@ async function impl(name: string, args: Record<string, unknown>, ctx: ToolContex
     case "verify_identity": {
       const email = String(args.email ?? "").trim().toLowerCase();
       const pin = String(args.pin ?? "").trim();
+      if ((ctx.state.failedVerifications ?? 0) >= 3)
+        return { verified: false, locked: true, message: "Too many failed attempts. Verification is locked for this session; offer escalate_to_human." };
       const c = CUSTOMERS.find((x) => x.email === email);
-      if (!c || c.pin !== pin) return { verified: false, message: "Email and PIN do not match our records." };
+      if (!c || c.pin !== pin) {
+        ctx.state.failedVerifications = (ctx.state.failedVerifications ?? 0) + 1;
+        const left = 3 - ctx.state.failedVerifications;
+        return { verified: false, attempts_remaining: left, message: left > 0 ? "Email and PIN do not match our records." : "Email and PIN do not match. Verification is now locked for this session; offer escalate_to_human." };
+      }
+      ctx.state.failedVerifications = 0;
       if (ctx.state.verified?.customerId !== c.id) {
         // Different customer: drop the previous customer's session changes and checks.
         ctx.state.accountOverrides = undefined;
@@ -309,6 +316,17 @@ export async function runTool(name: string, rawArgs: string | Record<string, unk
         }),
       ])) as Record<string, unknown>;
 
+      if ((result.executed === true && result.confirmation) || result.ticket_id) {
+        ctx.state.actionLog = [
+          ...(ctx.state.actionLog ?? []),
+          {
+            action: name === "escalate_to_human" ? "escalated_to_human" : String(result.action),
+            confirmation: String(result.confirmation ?? result.ticket_id),
+            at: new Date().toISOString(),
+            detail: result.amount_usd ? `$${result.amount_usd}` : undefined,
+          },
+        ].slice(-10);
+      }
       let retrieval: ToolOutcome["retrieval"];
       if ("__retrieval" in result) {
         const r = result.__retrieval as Awaited<ReturnType<typeof searchPolicies>>;

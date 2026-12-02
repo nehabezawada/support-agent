@@ -51,6 +51,8 @@ Supabase Postgres: documents(vector 1536, HNSW) · sessions(state jsonb) · mess
 
 **Grounding by construction:** the first LLM step of every chat turn runs with `tool_choice: "required"`, so the model can't skip retrieval and answer a product question from memory (I saw it do exactly that for "how do I reset my password?" before this change). Small talk and off-topic questions still go through a search, get *low confidence*, and are answered or declined per the tool's instruction. The cost is one extra embedding call (~$0.000002) on trivial turns.
 
+**Account safety:** verification locks after 3 wrong PINs per session (no PIN brute-forcing), the agent can only act on the *verified* customer's own account, and completed actions are kept in a session action log that's injected into every turn, so later questions like "what was my confirmation number?" are answered from records, never invented.
+
 There's also a light **input guard**: a length cap plus a check for obvious prompt-injection patterns. **Scope rules** in the prompt cover out-of-domain questions ("capital of France") and get a polite one-line decline.
 
 ## Multi-step tool orchestration

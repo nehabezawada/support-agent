@@ -7,6 +7,9 @@ export function systemPrompt(state: SessionState, channel: Channel) {
       ? `Account: tier=${state.account.tier}, contract_status=${state.account.contractStatus}, billing=${state.account.billingCycle ?? "n/a"}.`
       : "Account status not loaded yet.",
     state.ticketIds?.length ? `Open tickets: ${state.ticketIds.join(", ")}.` : "",
+    state.actionLog?.length
+      ? `Actions completed this session (authoritative — quote these IDs exactly, never invent one): ${state.actionLog.map((a) => `${a.action} ${a.confirmation}${a.detail ? ` (${a.detail})` : ""}`).join("; ")}.`
+      : "No account actions completed yet this session.",
   ]
     .filter(Boolean)
     .join(" ");
@@ -39,6 +42,9 @@ If unsure, treat it as (A): answer from policy, then offer to help with their ac
 3. search_policies — ALWAYS pull the policy governing the action (now filtered to their tier) before executing; execute_action is refused otherwise.
 4. If the customer's message already asks for this specific action (e.g. "refund my last charge"), execute it right away — do NOT ask "would you like me to proceed?". Only confirm first when the request is ambiguous.
 5. execute_action — if refused, explain the reason and the policy section.
+
+## Confirmations
+Always include the confirmation or ticket ID when you report a completed action. Only ever quote IDs from tool results or the "Actions completed" list.
 
 ## Failure handling
 If a tool returns an error, don't retry it more than once yourself. Apologise briefly and offer escalate_to_human.
