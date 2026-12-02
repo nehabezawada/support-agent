@@ -91,6 +91,10 @@ Typical chain: *"Refund my last charge"* → verify → account status → polic
 
 The drawer shows, per turn: time to first token, total latency, the step timeline with durations and tool I/O, every model call (model, purpose, attempt number, input/output tokens, latency, estimated cost, errors), retrieved chunks with similarity scores, and the full final prompt. Session totals sit at the top. Voice turns use Realtime `response.done` usage, and voice latency is measured from end of speech to first audio transcript. Prices are estimates in `lib/config.ts`.
 
+## Testing
+
+`GET /api/selftest?token=$SELFTEST_TOKEN` runs ~20 scripted, multi-turn conversations end to end against the real stack (LLM, pgvector, tools, guardrails, failure injection) in parallel and returns pass/fail per case with transcripts for failures (`&verbose=1` for all, `&only=<name>` to filter). Covered: policy answers, typo tolerance, escalation of unknown topics, off-topic/small-talk handling, prompt injection, privacy of other customers' data, the full refund chain + confirmation-ID memory + no double refund, refusals (expired / past-due / Enterprise), upgrade→pause→pause state changes, PIN lockout, tier filtering both ways, and the three chaos modes.
+
 ## Run locally
 
 ```bash
