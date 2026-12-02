@@ -47,7 +47,7 @@ Supabase Postgres: documents(vector 1536, HNSW) · sessions(state jsonb) · mess
 **Three layers of guardrails:**
 1. **Confidence threshold.** If the top cosine similarity is below `RAG_MIN_SCORE` (0.40), the tool tells the model it is *low confidence* and must escalate rather than answer from general knowledge. The score appears in the trace.
 2. **Secondary verification.** After any answer that used policies, a cheap JSON-mode verifier checks every policy, price and timeline claim against the retrieved chunks. If the answer is ungrounded, it's flagged in the UI and a human ticket is opened automatically.
-3. **Deterministic business rules.** `execute_action` re-checks eligibility in code: refund windows, contract status, Enterprise MSA, pause limits. Even a jailbroken or confused model can't issue an ineligible refund. Actions also refuse to run until `verify_identity` and `get_account_status` have succeeded in this session.
+3. **Deterministic business rules.** `execute_action` re-checks eligibility in code: refund windows, contract status, Enterprise MSA, pause limits. Even a jailbroken or confused model can't issue an ineligible refund. Actions also refuse to run until `verify_identity`, `get_account_status` and a tier-filtered `search_policies` have succeeded in this session, so every action is grounded in the policy for that customer's tier.
 
 There's also a light **input guard**: a length cap plus a check for obvious prompt-injection patterns. **Scope rules** in the prompt cover out-of-domain questions ("capital of France") and get a polite one-line decline.
 
