@@ -27,7 +27,8 @@ as $$
   select d.id, d.source, d.section, d.tier, d.content,
          1 - (d.embedding <=> query_embedding) as similarity
   from documents d
-  where tier_filter is null or d.tier = 'all' or d.tier = tier_filter
+  -- tier-specific guides only once the customer's tier is known
+  where d.tier = 'all' or (tier_filter is not null and d.tier = tier_filter)
   order by d.embedding <=> query_embedding
   limit match_count;
 $$;

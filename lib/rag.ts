@@ -121,7 +121,7 @@ export async function searchPolicies(query: string, tier?: string | null): Promi
     backend = "memory";
     const idx = await memIndex();
     chunks = idx
-      .filter(({ chunk }) => !tier || chunk.tier === "all" || chunk.tier === tier)
+      .filter(({ chunk }) => chunk.tier === "all" || (!!tier && chunk.tier === tier))
       .map(({ chunk, v }) => ({ ...chunk, score: cosine(qv, v) }))
       .sort((a, b) => b.score - a.score)
       .slice(0, config.ragTopK);

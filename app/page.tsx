@@ -16,13 +16,14 @@ interface UiMessage {
   flags: string[];
 }
 
-const TOOL_NAMES = ["verify_identity", "get_account_status", "search_policies", "execute_action", "escalate_to_human"];
+const TOOL_NAMES = ["verify_identity", "get_account_status", "search_policies", "execute_action", "escalate_to_human"]; // respond_directly is a no-op, not worth failing
 const LABELS: Record<string, string> = {
   verify_identity: "Verifying identity",
   get_account_status: "Checking subscription & contract",
   search_policies: "Searching support policies",
   execute_action: "Executing account action",
   escalate_to_human: "Escalating to a human agent",
+  respond_directly: "Handled without tools",
 };
 
 const SUGGESTIONS = [
