@@ -62,6 +62,7 @@ async function streamOnce(
   onToken: (t: string) => void,
   chaos: ChaosConfig,
   isPrimary: boolean,
+  toolChoice?: "auto" | "required",
 ): Promise<StreamResult> {
   const started = Date.now();
 
@@ -83,6 +84,7 @@ async function streamOnce(
         model,
         messages,
         tools,
+        ...(tools && toolChoice ? { tool_choice: toolChoice } : {}),
         temperature: 0.2,
         stream: true,
         stream_options: { include_usage: true },
@@ -144,6 +146,7 @@ export async function resilientChat(opts: {
   onToken: (t: string) => void;
   chaos: ChaosConfig;
   purpose: string;
+  toolChoice?: "auto" | "required";
 }): Promise<StreamResult & { model: string }> {
   const models = [config.chatModel, config.fallbackModel].filter(
     (m, i, a) => a.indexOf(m) === i,
@@ -164,6 +167,7 @@ export async function resilientChat(opts: {
           },
           opts.chaos,
           mi === 0,
+          opts.toolChoice,
         );
         const call: LlmCallTrace = {
           model,

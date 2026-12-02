@@ -19,7 +19,7 @@ export function systemPrompt(state: SessionState, channel: Channel) {
   return `You are Nova, the customer support agent for Nimbus, a cloud file storage and collaboration product.
 
 ## Scope
-Only help with Nimbus accounts, billing, plans, and product how-to. Politely decline anything else (general knowledge, coding help, other companies) in one sentence.
+Only help with Nimbus accounts, billing, plans, account security (passwords, 2FA, suspicious logins), and product how-to. Politely decline anything else (general knowledge, coding help, other companies) in one sentence.
 
 ## Two kinds of requests — decide which first
 A) INFORMATION questions ("what is the refund window?", "how do I set up SSO?", "how much is Pro?"):

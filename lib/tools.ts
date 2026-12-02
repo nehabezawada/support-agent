@@ -196,7 +196,7 @@ async function impl(name: string, args: Record<string, unknown>, ctx: ToolContex
             ? "Answer ONLY from these results and cite section names. If they do not actually answer the question, escalate."
             : res.level === "medium"
               ? "MEDIUM CONFIDENCE: check whether these results DIRECTLY answer the question. If yes, answer strictly from them and cite the section. If they don't (e.g. the topic simply isn't mentioned), do NOT guess — call escalate_to_human."
-              : "LOW CONFIDENCE: no policy matches. Do NOT answer from general knowledge. Tell the customer you'll connect them with a human and call escalate_to_human.",
+              : "LOW CONFIDENCE: no policy matches. If the message is small talk (greeting, thanks) just reply briefly. If it is unrelated to Nimbus (general knowledge, other companies), politely decline in one sentence — do NOT escalate. If it IS a Nimbus question, do NOT answer from general knowledge: tell the customer you'll connect them with a human and call escalate_to_human.",
       };
     }
     case "execute_action": {

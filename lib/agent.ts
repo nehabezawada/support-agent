@@ -104,6 +104,9 @@ export async function runChatTurn(opts: {
         emit,
         chaos,
         purpose: "agent",
+        // Grounding by construction: the first step of every turn must use a
+        // tool (usually search_policies), so answers can't come from memory.
+        toolChoice: i === 0 ? "required" : "auto",
         onToken: (t) => {
           if (!streamedFirst) {
             streamedFirst = true;

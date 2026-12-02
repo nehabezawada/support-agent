@@ -49,6 +49,8 @@ Supabase Postgres: documents(vector 1536, HNSW) · sessions(state jsonb) · mess
 2. **Secondary verification.** After any answer that used policies, a cheap JSON-mode verifier checks every policy, price and timeline claim against the retrieved chunks. If the answer is ungrounded, it's flagged in the UI and a human ticket is opened automatically.
 3. **Deterministic business rules.** `execute_action` re-checks eligibility in code: refund windows, contract status, Enterprise MSA, pause limits. Even a jailbroken or confused model can't issue an ineligible refund. Actions also refuse to run until `verify_identity`, `get_account_status` and a tier-filtered `search_policies` have succeeded in this session, so every action is grounded in the policy for that customer's tier.
 
+**Grounding by construction:** the first LLM step of every chat turn runs with `tool_choice: "required"`, so the model can't skip retrieval and answer a product question from memory (I saw it do exactly that for "how do I reset my password?" before this change). Small talk and off-topic questions still go through a search, get *low confidence*, and are answered or declined per the tool's instruction. The cost is one extra embedding call (~$0.000002) on trivial turns.
+
 There's also a light **input guard**: a length cap plus a check for obvious prompt-injection patterns. **Scope rules** in the prompt cover out-of-domain questions ("capital of France") and get a polite one-line decline.
 
 ## Multi-step tool orchestration
