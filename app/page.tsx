@@ -208,10 +208,16 @@ export default function Home() {
 
   // --------------------------------------------------------------- voice ----
   const voiceMsgIds = useRef<Record<string, string>>({});
+  // One assistant bubble per voice turn: tool-only responses and the spoken
+  // answer that follows them share a message (like chat).
+  const ridToMsg = useRef<Record<string, string>>({});
+  const turnMsg = useRef<{ id: string; hasText: boolean } | null>(null);
+  const msgFor = (rid: string) => ridToMsg.current[rid] ?? rid;
   const handlers = useRef<VoiceHandlers>(null as unknown as VoiceHandlers);
   handlers.current = {
     onUserSpeechStart: (key) => {
       voiceMsgIds.current[key] = key;
+      turnMsg.current = null;
       setMessages((ms) => [...ms, { id: key, role: "user", channel: "voice", text: "", steps: [], status: "streaming", flags: [] }]);
     },
     onUserTranscriptDelta: (key, d) => patchMsg(key, (m) => ({ ...m, text: m.text + d })),
@@ -225,23 +231,35 @@ export default function Home() {
       });
     },
     onAssistantStart: (rid) => {
-      setMessages((ms) => [...ms, { id: rid, role: "assistant", channel: "voice", text: "", steps: [], status: "streaming", flags: [] }]);
+      if (turnMsg.current && !turnMsg.current.hasText) {
+        ridToMsg.current[rid] = turnMsg.current.id; // continue the same bubble
+        patchMsg(turnMsg.current.id, (m) => ({ ...m, status: "streaming" }));
+      } else {
+        ridToMsg.current[rid] = rid;
+        turnMsg.current = { id: rid, hasText: false };
+        setMessages((ms) => [...ms, { id: rid, role: "assistant", channel: "voice", text: "", steps: [], status: "streaming", flags: [] }]);
+      }
       upsertTrace(rid, (t) => t, () => newTrace(rid, "voice", lastVoiceUserText.current));
     },
-    onAssistantDelta: (rid, d) => patchMsg(rid, (m) => ({ ...m, text: m.text + d })),
+    onAssistantDelta: (rid, d) => {
+      const id = msgFor(rid);
+      if (turnMsg.current?.id === id && d.trim()) turnMsg.current.hasText = true;
+      patchMsg(id, (m) => ({ ...m, text: m.text + d }));
+    },
     onAssistantDone: (rid, _text, cancelled) => {
+      const id = msgFor(rid);
       setMessages((ms) =>
         ms
-          .map((m) => (m.id === rid ? { ...m, status: "done" as const, flags: cancelled ? [...m.flags, "interrupted"] : m.flags } : m))
-          // drop empty tool-only turns that have no steps either
-          .filter((m) => !(m.id === rid && !m.text && !m.steps.length && !cancelled)),
+          .map((m) => (m.id === id ? { ...m, status: "done" as const, flags: cancelled ? [...new Set([...m.flags, "interrupted"])] : m.flags } : m))
+          .filter((m) => !(m.id === id && !m.text && !m.steps.length && !cancelled)),
       );
     },
     onToolStart: (rid, callId, name, args) => {
       const step: StepEvent = { id: callId, label: LABELS[name] ?? name, kind: name === "search_policies" ? "rag" : "tool", status: "running", detail: args };
+      const id = msgFor(rid);
       setMessages((ms) => {
-        if (ms.some((m) => m.id === rid)) return ms.map((m) => (m.id === rid ? { ...m, steps: upsertStep(m.steps, step) } : m));
-        return [...ms, { id: rid, role: "assistant", channel: "voice", text: "", steps: [step], status: "streaming", flags: [] }];
+        if (ms.some((m) => m.id === id)) return ms.map((m) => (m.id === id ? { ...m, steps: upsertStep(m.steps, step) } : m));
+        return [...ms, { id, role: "assistant", channel: "voice", text: "", steps: [step], status: "streaming", flags: [] }];
       });
       upsertTrace(rid, (t) => ({ ...t, steps: upsertStep(t.steps, step) }), () => newTrace(rid, "voice", lastVoiceUserText.current));
     },
@@ -254,7 +272,7 @@ export default function Home() {
         durationMs,
         detail: JSON.stringify(output).slice(0, 600),
       };
-      patchMsg(rid, (m) => ({
+      patchMsg(msgFor(rid), (m) => ({
         ...m,
         steps: upsertStep(m.steps, step),
         flags: name === "escalate_to_human" && ok ? [...new Set([...m.flags, "escalated"])] : m.flags,

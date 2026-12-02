@@ -39,7 +39,7 @@ export async function POST(req: Request) {
           tool_choice: "auto",
           audio: {
             input: {
-              transcription: { model: config.transcribeModel },
+              transcription: { model: config.transcribeModel, language: "en" },
               turn_detection: {
                 type: "server_vad",
                 threshold: 0.5,
