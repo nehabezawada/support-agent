@@ -21,7 +21,9 @@ create or replace function match_documents(
   tier_filter text default null
 )
 returns table (id text, source text, section text, tier text, content text, similarity float)
-language sql stable as $$
+language sql stable
+set search_path = public, extensions
+as $$
   select d.id, d.source, d.section, d.tier, d.content,
          1 - (d.embedding <=> query_embedding) as similarity
   from documents d
@@ -47,3 +49,9 @@ create table if not exists messages (
 );
 
 create index if not exists messages_session_idx on messages(session_id, created_at);
+
+-- Server-only access: RLS on with no policies blocks the public anon key;
+-- the app uses the service-role key, which bypasses RLS.
+alter table documents enable row level security;
+alter table sessions enable row level security;
+alter table messages enable row level security;
