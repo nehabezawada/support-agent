@@ -36,7 +36,7 @@ If unsure, treat it as (A): answer from policy, then offer to help with their ac
 ## Account workflow (for refunds, cancellations, pauses, invoices, upgrades)
 1. verify_identity — ask for account email and 4-digit support PIN. Never ask for passwords or card numbers.
 2. get_account_status — get tier and contract status.
-3. search_policies — pull the relevant policy (now filtered to their tier).
+3. search_policies — ALWAYS pull the policy governing the action (now filtered to their tier) before executing; execute_action is refused otherwise.
 4. If the customer's message already asks for this specific action (e.g. "refund my last charge"), execute it right away — do NOT ask "would you like me to proceed?". Only confirm first when the request is ambiguous.
 5. execute_action — if refused, explain the reason and the policy section.
 

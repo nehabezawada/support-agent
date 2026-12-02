@@ -84,4 +84,5 @@ export interface SessionState {
     billingCycle: string | null;
   };
   ticketIds?: string[];
+  policyCheckedForTier?: string; // tier the policy docs were last pulled for
 }

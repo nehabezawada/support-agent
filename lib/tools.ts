@@ -183,6 +183,7 @@ async function impl(name: string, args: Record<string, unknown>, ctx: ToolContex
     }
     case "search_policies": {
       const res = await searchPolicies(String(args.query ?? ""), ctx.state.account?.tier ?? null);
+      if (ctx.state.account && res.confident) ctx.state.policyCheckedForTier = ctx.state.account.tier;
       return {
         __retrieval: res,
         confident: res.confident,
@@ -197,6 +198,8 @@ async function impl(name: string, args: Record<string, unknown>, ctx: ToolContex
     case "execute_action": {
       const c = requireVerified(ctx);
       if (!ctx.state.account) throw new ToolFailure("ACCOUNT_NOT_LOADED: call get_account_status first.");
+      if (ctx.state.policyCheckedForTier !== ctx.state.account.tier)
+        throw new ToolFailure("POLICY_NOT_CHECKED: call search_policies for the policy governing this action (results are now filtered to the customer's tier), then retry.");
       const action = String(args.action);
       const deny = (reason: string, policy: string) => ({ executed: false, action, reason, policy });
 
