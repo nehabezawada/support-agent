@@ -46,6 +46,35 @@ const cosine = (a: number[], b: number[]) => {
   return dot / (Math.sqrt(na) * Math.sqrt(nb));
 };
 
+/**
+ * Self-seeding: if the pgvector table is empty (fresh deploy, ingest script
+ * never run), chunk + embed the bundled corpus and upsert it once.
+ */
+const gs = globalThis as unknown as { __seeded?: Promise<void> };
+export async function ingestToSupabase() {
+  const sb = supabase();
+  if (!sb) throw new Error("Supabase not configured");
+  const chunks = await loadCorpus();
+  const { vectors } = await embed(chunks.map((c) => c.content));
+  const { error } = await sb
+    .from("documents")
+    .upsert(chunks.map((c, i) => ({ ...c, embedding: vectors[i] })), { onConflict: "id" });
+  if (error) throw new Error(`Ingest failed: ${error.message}`);
+  return chunks.length;
+}
+function ensureSeeded() {
+  gs.__seeded ??= (async () => {
+    const sb = supabase()!;
+    const { count, error } = await sb.from("documents").select("id", { count: "exact", head: true });
+    if (error) throw new Error(`Vector table check failed: ${error.message}`);
+    if (!count) await ingestToSupabase();
+  })().catch((e) => {
+    gs.__seeded = undefined;
+    throw e;
+  });
+  return gs.__seeded;
+}
+
 export interface SearchResult {
   chunks: RetrievedChunk[];
   confident: boolean;
@@ -70,6 +99,7 @@ export async function searchPolicies(query: string, tier?: string | null): Promi
   const sb = supabase();
   if (sb) {
     backend = "pgvector";
+    await ensureSeeded();
     const { data, error } = await sb.rpc("match_documents", {
       query_embedding: qv,
       match_count: config.ragTopK,

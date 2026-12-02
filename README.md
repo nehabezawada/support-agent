@@ -93,7 +93,8 @@ The drawer shows, per turn: time to first token, total latency, the step timelin
 npm install
 cp .env.example .env.local        # add OPENAI_API_KEY (+ Supabase, optional)
 # Supabase: run supabase/schema.sql in the SQL editor, then:
-npm run ingest                    # chunk + embed + upsert policies
+npm run ingest                    # chunk + embed + upsert policies (optional: the app
+                                  # self-seeds an empty documents table on first search)
 npm run dev                       # http://localhost:3000
 ```
 
