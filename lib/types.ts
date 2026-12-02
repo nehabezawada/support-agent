@@ -85,4 +85,14 @@ export interface SessionState {
   };
   ticketIds?: string[];
   policyCheckedForTier?: string; // tier the policy docs were last pulled for
+  /** Per-session changes made by execute_action (the mock CRM itself is never mutated). */
+  accountOverrides?: {
+    tier?: "free" | "pro" | "enterprise";
+    contractStatus?: "active" | "past_due" | "cancelled_pending" | "expired" | "paused";
+    billingCycle?: "monthly" | "annual" | null;
+    lastChargeDaysAgo?: number | null;
+    lastChargeAmount?: number | null;
+    pausedThisYear?: boolean;
+    lastChargeRefunded?: boolean;
+  };
 }

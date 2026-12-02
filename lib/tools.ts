@@ -23,6 +23,7 @@ interface Customer {
   lastChargeDaysAgo: number | null;
   lastChargeAmount: number | null;
   pausedThisYear: boolean;
+  lastChargeRefunded?: boolean;
 }
 
 export const CUSTOMERS: Customer[] = [
@@ -148,10 +149,23 @@ export interface ToolOutcome {
 
 class ToolFailure extends Error {}
 
+function applyChange(ctx: ToolContext, change: NonNullable<SessionState["accountOverrides"]>) {
+  ctx.state.accountOverrides = { ...(ctx.state.accountOverrides ?? {}), ...change };
+  const o = ctx.state.accountOverrides;
+  if (ctx.state.account) {
+    ctx.state.account = {
+      tier: o.tier ?? ctx.state.account.tier,
+      contractStatus: o.contractStatus ?? ctx.state.account.contractStatus,
+      billingCycle: o.billingCycle !== undefined ? o.billingCycle : ctx.state.account.billingCycle,
+    };
+  }
+}
+
 function requireVerified(ctx: ToolContext) {
   if (!ctx.state.verified)
     throw new ToolFailure("NOT_VERIFIED: call verify_identity first and ask the customer for email + PIN.");
-  return byId(ctx.state.verified.customerId)!;
+  // Merge this session's changes over the base record (base data stays pristine for other sessions).
+  return { ...byId(ctx.state.verified.customerId)!, ...(ctx.state.accountOverrides ?? {}) } as Customer;
 }
 
 async function impl(name: string, args: Record<string, unknown>, ctx: ToolContext) {
@@ -161,6 +175,12 @@ async function impl(name: string, args: Record<string, unknown>, ctx: ToolContex
       const pin = String(args.pin ?? "").trim();
       const c = CUSTOMERS.find((x) => x.email === email);
       if (!c || c.pin !== pin) return { verified: false, message: "Email and PIN do not match our records." };
+      if (ctx.state.verified?.customerId !== c.id) {
+        // Different customer: drop the previous customer's session changes and checks.
+        ctx.state.accountOverrides = undefined;
+        ctx.state.account = undefined;
+        ctx.state.policyCheckedForTier = undefined;
+      }
       ctx.state.verified = { customerId: c.id, name: c.name, email: c.email };
       return { verified: true, customer_id: c.id, name: c.name };
     }
@@ -213,24 +233,27 @@ async function impl(name: string, args: Record<string, unknown>, ctx: ToolContex
       switch (action) {
         case "refund_last_charge": {
           if (c.tier === "free" || c.lastChargeDaysAgo === null) return deny("No charges on this account.", "Refund Policy > Free plan");
+          if (c.lastChargeRefunded) return deny("The last charge has already been refunded.", "Refund Policy > How refunds are paid");
           if (!["active", "cancelled_pending"].includes(c.contractStatus))
             return deny(`Contract status is ${c.contractStatus}; refunds need active or cancelled_pending.`, "Refund Policy > Contract status requirements");
           const window = c.billingCycle === "annual" ? 30 : 14;
           if (c.lastChargeDaysAgo > window)
             return deny(`Last charge was ${c.lastChargeDaysAgo} days ago; the ${c.billingCycle} refund window is ${window} days.`, "Refund Policy > Eligibility window");
+          applyChange(ctx, { lastChargeRefunded: true });
           return { executed: true, action, confirmation: ref("RF"), amount_usd: c.lastChargeAmount, eta: "5–10 business days to original payment method" };
         }
         case "cancel_subscription": {
           if (c.tier !== "pro") return deny("Only Pro subscriptions can be cancelled via support.", "Cancellation > Cancelling a subscription");
           if (c.contractStatus === "expired") return deny("Subscription already expired.", "Cancellation");
-          ctx.state.account.contractStatus = "cancelled_pending";
+          if (c.contractStatus === "cancelled_pending") return deny("Subscription is already set to cancel at period end.", "Cancellation > Cancelling a subscription");
+          applyChange(ctx, { contractStatus: "cancelled_pending" });
           return { executed: true, action, confirmation: ref("CX"), effective: "end of current billing period" };
         }
         case "pause_subscription": {
           if (c.tier !== "pro" || c.billingCycle !== "monthly") return deny("Only monthly Pro plans can be paused.", "Cancellation > Pausing a subscription");
           if (c.pausedThisYear) return deny("Already paused once this calendar year.", "Cancellation > Pausing a subscription");
           if (c.contractStatus !== "active") return deny(`Contract status is ${c.contractStatus}.`, "Cancellation > Pausing a subscription");
-          ctx.state.account.contractStatus = "paused";
+          applyChange(ctx, { contractStatus: "paused", pausedThisYear: true });
           return { executed: true, action, confirmation: ref("PZ"), max_duration: "3 months" };
         }
         case "resend_invoice": {
@@ -239,7 +262,8 @@ async function impl(name: string, args: Record<string, unknown>, ctx: ToolContex
         }
         case "upgrade_to_pro": {
           if (c.tier !== "free") return deny(`Account is already on ${c.tier}.`, "Billing > Upgrades");
-          return { executed: true, action, confirmation: ref("UP"), note: "Upgrade effective immediately; first charge today." };
+          applyChange(ctx, { tier: "pro", billingCycle: "monthly", contractStatus: "active", lastChargeDaysAgo: 0, lastChargeAmount: 12 });
+          return { executed: true, action, confirmation: ref("UP"), new_tier: "pro", billing_cycle: "monthly", charged_usd: 12, note: "Upgrade effective immediately; first charge today. Account status has changed — call get_account_status again before any further action." };
         }
         default:
           return deny("Unknown action.", "n/a");
