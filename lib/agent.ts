@@ -89,6 +89,7 @@ export async function runChatTurn(opts: {
   const toolFacts: string[] = []; // account/tool outputs the verifier may treat as trusted
   let usedPolicySearch = false;
   let escalated = false;
+  let verifyAttempts = 0;
 
   // ---- PLAN ⇄ ACT loop ----
   try {
@@ -140,6 +141,14 @@ export async function runChatTurn(opts: {
 
       // ---- ACT ----
       for (const call of res.toolCalls) {
+        // Guardrail: at most one identity check per customer message, so the
+        // model can never "try" extra PINs on the customer's behalf.
+        if (call.name === "verify_identity" && verifyAttempts++ >= 1) {
+          const out = { error: "Only one verification attempt per customer message. Use exactly the email and PIN the customer typed; never guess." };
+          step({ id: `tool-${call.id}`, label: "Extra verification attempt blocked", kind: "guardrail", status: "error", detail: call.arguments });
+          messages.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify(out) });
+          continue;
+        }
         const sid = `tool-${call.id}`;
         step({ id: sid, label: toolLabel(call.name), kind: call.name === "search_policies" ? "rag" : "tool", status: "running", detail: call.arguments });
         const out = await runTool(call.name, call.arguments, { state, chaos });
