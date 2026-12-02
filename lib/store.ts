@@ -47,7 +47,8 @@ async function ensureSession(id: string) {
     if (!mem.has(id)) mem.set(id, { state: {}, messages: [] });
     return;
   }
-  await sb.from("sessions").upsert({ id }, { onConflict: "id", ignoreDuplicates: true });
+  const { error } = await sb.from("sessions").upsert({ id }, { onConflict: "id", ignoreDuplicates: true });
+  if (error) console.error("[store] ensureSession failed:", error.message);
 }
 
 export async function appendMessages(id: string, msgs: StoredMessage[]) {
@@ -59,9 +60,10 @@ export async function appendMessages(id: string, msgs: StoredMessage[]) {
     mem.get(id)!.messages.push(...clean);
     return;
   }
-  await sb
+  const { error } = await sb
     .from("messages")
     .insert(clean.map((m) => ({ session_id: id, role: m.role, channel: m.channel, content: m.content })));
+  if (error) console.error("[store] appendMessages failed:", error.message);
 }
 
 export async function saveState(id: string, state: SessionState) {

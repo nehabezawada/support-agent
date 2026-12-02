@@ -287,6 +287,7 @@ export async function runTool(name: string, rawArgs: string | Record<string, unk
       return { ok: true, output: result, attempts: attempt, durationMs: Date.now() - started, retrieval };
     } catch (e) {
       lastError = (e as Error).message;
+      console.error(`[tool] ${name} attempt ${attempt} failed:`, lastError);
       if (e instanceof ToolFailure) {
         return { ok: false, output: { error: lastError }, attempts: attempt, durationMs: Date.now() - started };
       }
